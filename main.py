@@ -4,7 +4,7 @@ from typing import Any
 import openai
 from openai.types.chat import ChatCompletion, ChatCompletionMessage
 
-from tools import Tool, bc_tool
+from tools import Tool, bc_tool, cwd_tool, list_files_tool, read_file_tool, edit_file_tool, mkdir_tool
 
 
 class Agent:
@@ -20,6 +20,7 @@ class Agent:
         while True:
             if read_user_input:
                 user_input = input("\033[94mYou\033[0m: ")
+                print()
                 conversation.append({"role": "user", "content": user_input})
 
             llm_output = self.run_inference(conversation)
@@ -44,11 +45,11 @@ class Agent:
 
             conversation.append(assistant_message)
 
-            if hasattr(llm_output, "reasoning") and llm_output.reasoning:
-                print("\033[93mLLM Reasoning\033[0m: " + llm_output.reasoning)
+            # if hasattr(llm_output, "reasoning") and llm_output.reasoning:
+            #     print("\033[93mLLM Reasoning\033[0m: " + llm_output.reasoning, end="\n\n")
 
             if llm_output.content:
-                print("\033[94mLLM\033[0m: " + llm_output.content)
+                print("\033[94mLLM\033[0m: " + llm_output.content, end="\n\n")
 
             if llm_output.tool_calls:
                 for tool_call in llm_output.tool_calls:
@@ -58,10 +59,13 @@ class Agent:
                     print(f"\033[92mTool Call\033[0m: {self.pretty_print_tool_call(tool_name, tool_args)}")
                     try:
                         tool_result = {"output": tool_func(**tool_args)}
-                        print(f"\033[92mTool result\033[0m: {tool_result}")
+                        if tool_name == "edit_file":
+                            print(tool_result["output"], end="\n\n")
+                        else:
+                            print(f"\033[92mTool result\033[0m: {tool_result}", end="\n\n")
                     except Exception as e:
                         tool_result = {"error": str(e)}
-                        print(f"\033[91mTool result\033[0m: {tool_result}")
+                        print(f"\033[91mTool result\033[0m: {tool_result}", end="\n\n")
 
                     conversation.append({
                         "role": "tool",
@@ -111,11 +115,15 @@ class Agent:
 def main():
     client = openai.OpenAI(base_url="http://127.0.0.1:11434/v1/", api_key="toto")
 
-    # Multiply 432432432 and 64645564
+    # mkdir ollama && curl -fsSL https://ollama.com/download/ollama-linux-amd64.tgz | tar -xzvf - -C ollama/
+    # OLLAMA_HOST=0.0.0.0:11434 ./ollama/bin/ollama serve
+    # ollama pull gpt-oss:20b
+    # client = openai.OpenAI(base_url="http://mozart-qauge-default.service.fr4.consul.prod.crto.in:11434/v1/", api_key="toto")
+
     # model = "mistral:latest"
-    model = "qwen2:7b"
+    # model = "qwen2:7b"
     # model = "qwen3:8b"
-    # model = "gpt-oss:20b"
+    model = "gpt-oss:20b"
 
     system_prompt = (
         "You are a general purpose assistant that answers my questions. "
@@ -123,11 +131,17 @@ def main():
         "If you use a tool, shut up and wait for the tool result before answering."
     )
 
-    tools = [bc_tool]
+    tools = [bc_tool, cwd_tool, list_files_tool, read_file_tool, edit_file_tool, mkdir_tool]
 
     agent = Agent(client, model, system_prompt, tools)
     agent.run()
 
 
 if __name__ == "__main__":
+    # Multiply 432432432 and 64645564
+
+    # Create a fizzbuzz directory and put a fizzbuzz implementation in it, 10 iterations, in 6 different languages, the ones you like
+    # Now replace Fizz by Hello, Buzz by World, FizzBuzz by HelloWorld in all 6 implementations
+    # Turn all implementations of fizzbuzz (look for them from current directory) to 1234 iterations
+
     main()
