@@ -1,35 +1,10 @@
 import json
-import subprocess
-from dataclasses import dataclass
-from typing import Callable, Any
+from typing import Any
 
 import openai
 from openai.types.chat import ChatCompletion, ChatCompletionMessage
 
-
-@dataclass
-class Tool:
-    name: str
-    description: str
-    parameters: dict[str, str]
-    func: Callable
-
-    def to_payload(self) -> dict[str, Any]:
-        return {
-            "type": "function",
-            "function": {
-                "name": self.name,
-                "description": self.description,
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        name: {"type": "string", "description": description}
-                        for name, description in self.parameters.items()
-                    },
-                    "required": list(self.parameters),
-                }
-            }
-        }
+from tools import Tool, bc_tool
 
 
 class Agent:
@@ -103,11 +78,29 @@ class Agent:
         response: ChatCompletion = self.client.chat.completions.create(
             messages=messages,
             model=self.model,
-            tools=[tool.to_payload() for tool in self.tools.values()],
+            tools=[self.tool_to_payload(tool) for tool in self.tools.values()],
         )
         # print(f"RESPONSE = {response}")
         message = response.choices[0].message
         return message
+
+    @classmethod
+    def tool_to_payload(cls, tool: Tool) -> dict[str, Any]:
+        return {
+            "type": "function",
+            "function": {
+                "name": tool.name,
+                "description": tool.description,
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        name: {"type": "string", "description": description}
+                        for name, description in tool.parameters.items()
+                    },
+                    "required": list(tool.parameters),
+                }
+            }
+        }
 
     @staticmethod
     def pretty_print_tool_call(tool_name: str, tool_args: dict[str, Any]) -> str:
@@ -130,16 +123,7 @@ def main():
         "If you use a tool, shut up and wait for the tool result before answering."
     )
 
-    tools = [
-        Tool(
-            name="bc",
-            description="bc UNIX calculator",
-            parameters={
-                "expression": "Expression to compute",
-            },
-            func=lambda expression: subprocess.run("bc", input=expression, text=True, capture_output=True, check=True).stdout.strip(),
-        ),
-    ]
+    tools = [bc_tool]
 
     agent = Agent(client, model, system_prompt, tools)
     agent.run()
